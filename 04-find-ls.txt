@@ -1,0 +1,46 @@
+Title: find: support the long format of find -ls
+Repository: kellyjonbrazil/jc, into dev
+Branch: find-ls
+
+---
+## What does this change?
+
+`find -ls` prints the inode, permissions, owner, size and date of each file. The parser splits these lines at the last `/`, as if they were paths:
+
+- Before: `{"path":"  2605316      0 -rw-r--r--   1 root     root            0 Dec 30 19:55 .","node":"a\\ b"}`
+- After: `{"path":".","node":"a b","inode":2605316,"blocks":0,"flags":"-rw-r--r--","links":1,"owner":"root","group":"root","size":0,"date":"Dec 30 19:55"}`
+
+The field names are the ones of the `ls` parser, with `link_to` for symbolic links and `major_number` and `minor_number` for devices. The escapes that GNU `find` prints in names (`a\ b`, `\303\251`) are decoded. Plain `find` output and the raw output don't change.
+
+## Real command output
+
+- Command: `find . -ls`
+- Tool version: findutils 4.9.0
+- OS and version: Ubuntu 24.04.5 LTS
+
+```
+  2605315      4 drwxr-xr-x   3 root     root         4096 Dec 30 19:56 .
+  2605316      0 -rw-r--r--   1 root     root            0 Dec 30 19:55 ./a\ b
+  2605277      0 crw-r--r--   1 root     root       1,   3 Dec 30 19:56 ./dev
+  2605318      0 -rw-r--r--   1 root     root            0 Dec 30 19:55 ./\303\251
+  2605317      0 -rw-r--r--   1 root     root            0 Dec 30 19:55 ./new\nline
+  2605323      0 -rwSr--r--   1 root     root            0 Jan  2  2020 ./old
+  2605324      0 -rw-r--r--   1 root     root     5000000000 Dec 30 19:55 ./big
+  2605321      4 drwxr-xr-x   2 root     root           4096 Dec 30 19:55 ./d
+  2605322      0 prw-r--r--   1 root     root              0 Dec 30 19:55 ./d/p
+  2605319      0 -rw-r--r--   1 root     root              0 Dec 30 19:55 ./back\\slash
+  2605320      0 lrwxrwxrwx   1 root     root              3 Dec 30 19:55 ./l\ ->\ k -> a\ b
+```
+
+I also compared the names with `find -print0` for 19,766 files in `/usr/lib` and `/etc`, and they are all the same. One test uses output of bfs 4.1.1, which does not escape names, and the test with a group name that contains a space is written by hand.
+
+## Checklist
+
+- [x] The base branch is `dev`, and the problem still happens there
+- [x] A real tool, version, locale or option prints this output
+- [x] New fixtures are real output, or I say above which ones are not
+- [x] I added or updated tests, and `./runtests.sh` passes
+- [x] If the parser's behavior changes, its version is 0.1 higher than in the last release
+- [x] I left out generated files (`README.md`, `docs/`, `man/`, `completions/`, `llms-full.txt`)
+
+Assisted by Claude Code

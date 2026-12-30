@@ -1,0 +1,65 @@
+Title: git-log, git-log-s: support --name-status
+Repository: kellyjonbrazil/jc, into dev
+Branch: git-log-name-status
+
+---
+## What does this change?
+
+`git log --name-status` shows which files each commit added, changed, deleted or renamed. `git-log` drops these lines without a warning, and `git-log-s` stops with `Not git_log_s data`.
+
+The files are now in `stats`, as with `--numstat`. For the commit in the middle below:
+
+```json
+"stats":{"files":["new numbers.txt"],"file_stats":[{"name":"new numbers.txt","status":"R","similarity":97,"old_name":"numbers.txt"}]}
+```
+
+`similarity` and `old_name` only exist for renamed and copied files. Merge commits with `-c` or `--cc` have one letter for each parent (e.g. `MM`).
+
+`--name-only` is still not supported: its lines are only a file name, which can't be told apart from other text that git prints there.
+
+## Real command output
+
+- Command: `git log --name-status -M -C --find-copies-harder --cc`, in a small test repository
+- Tool version: git 2.43.0
+- OS and version: Ubuntu 24.04.5 LTS
+
+```
+commit 9fa23f22807050379dfbae9e2fb52028a055b018
+Author: Jane Doe <jane@example.com>
+Date:   Wed Dec 23 10:00:00 2026 +0000
+
+    Change on topic
+
+M	a file.txt
+
+commit 9b97d032d07b5cbb77cb2d9e1d28d6c207b25225
+Author: Jane Doe <jane@example.com>
+Date:   Tue Dec 22 10:00:00 2026 +0000
+
+    Rename the numbers
+
+R097	numbers.txt	new numbers.txt
+
+commit db72a4e12764d86a28a2074bf2bad8ec282f2fd8
+Author: Jane Doe <jane@example.com>
+Date:   Mon Dec 21 10:00:00 2026 +0000
+
+    Add files
+
+A	a file.txt
+A	numbers.txt
+A	"\303\251.txt"
+```
+
+The full output is a new fixture for both parsers. The `--oneline` test uses shortened lines of it. I also compared 6,866 commits of iproute2: all 14,386 file lines are in the result.
+
+## Checklist
+
+- [x] The base branch is `dev`, and the problem still happens there
+- [x] A real tool, version, locale or option prints this output
+- [x] New fixtures are real output, or I say above which ones are not
+- [x] I added or updated tests, and `./runtests.sh` passes
+- [x] If the parser's behavior changes, its version is 0.1 higher than in the last release
+- [x] I left out generated files (`README.md`, `docs/`, `man/`, `completions/`, `llms-full.txt`)
+
+Assisted by Claude Code

@@ -1,0 +1,46 @@
+Title: ss: read the TCP information of ss -i and the memory usage of ss -m
+Repository: kellyjonbrazil/jc, into dev
+Branch: ss-tcp-info
+
+---
+## What does this change?
+
+`ss -ti` shows the round-trip time, congestion window, retransmits and rates of each connection on a line below it. The parser skips these lines, so none of it is in the output, and there is no warning.
+
+They are now in a `tcp_info` object, and the socket memory of `-m` is in a `skmem` object. For the second connection below:
+
+```json
+"skmem":{"rmem_alloc":0,"rcv_buf":131072,"wmem_alloc":0,"snd_buf":3939840, ...},
+"tcp_info":{"flags":["ts","sack"],"cong_alg":"cubic","snd_wscale":0,"rcv_wscale":10,"rto":228.0,"rtt":26.346,"rttvar":18.314, ... "bytes_retrans":24576, ... "send":12437562, ... "busy":1508,"rwnd_limited":1484,"rwnd_limited_percent":98.4,"unacked":1,"retrans":0,"retrans_total":6, ...}
+```
+
+The field names are the ones `ss` prints, and pairs such as `rtt:26.346/18.314` become two fields. Rates are in bits per second (`71.3Mbps` is `71300000`). The list of fields is from `tcp_stats_print()` in `misc/ss.c` of iproute2. A field only exists if `ss` prints it, and text that is not in the list is skipped.
+
+Existing fields don't change. `opts` in one-line mode (`-O`) stays as it is too.
+
+## Real command output
+
+- Command: `ss -tianemop` (TCP traffic between two ports on localhost)
+- Tool version: iproute2 6.1.0
+- OS and version: Ubuntu 24.04.5 LTS
+
+```
+State  Recv-Q Send-Q  Local Address:Port  Peer Address:Port Process
+ESTAB  12288  0           127.0.0.1:5001     127.0.0.1:39710 users:(("python3",pid=13285,fd=4)) ino:14028 sk:100c cgroup:/ <->
+	 skmem:(r13120,rb16384,t0,tb2626560,f3264,w0,o0,bl0,d6) ts sack cubic wscale:10,0 rto:200 rtt:0.017/0.008 ato:124 mss:32768 pmtu:65535 rcvmss:4096 advmss:65483 cwnd:10 bytes_received:376832 segs_out:62 segs_in:100 data_segs_in:98 send 154202352941bps lastsnd:1508 lastrcv:4 lastack:4 pacing_rate 308404705880bps delivered:1 app_limited rcv_rtt:0.191 rcv_space:20480 rcv_ssthresh:9487 minrtt:0.017 snd_wnd:65536
+ESTAB  0      2916352     127.0.0.1:39710    127.0.0.1:5001  users:(("python3",pid=13285,fd=7)) timer:(on,224ms,0) ino:15889 sk:100d cgroup:/ <->
+	 skmem:(r0,rb131072,t0,tb3939840,f768,w3505408,o0,bl0,d0) ts sack cubic wscale:0,10 rto:228 rtt:26.346/18.314 mss:4096 pmtu:65535 rcvmss:536 advmss:65483 cwnd:10 bytes_sent:401408 bytes_retrans:24576 bytes_acked:372737 segs_out:100 segs_in:63 data_segs_out:98 send 12437562bps lastsnd:4 lastrcv:1508 lastack:4 pacing_rate 24874648bps delivery_rate 1519528bps delivered:98 busy:1508ms rwnd_limited:1484ms(98.4%) unacked:1 retrans:0/6 dsack_dups:6 rcv_space:65495 rcv_ssthresh:65495 notsent:2912256 minrtt:0.021 snd_wnd:4096
+```
+
+The full output is a new fixture, with a second one from `ss -tiame`, where rates have units. The existing fixture `ss-linux-detail-lines` gets the new fields. The `dctcp` and `tcp-ulp-tls` lines in one test are written after the print functions of `ss`, not captured.
+
+## Checklist
+
+- [x] The base branch is `dev`, and the problem still happens there
+- [x] A real tool, version, locale or option prints this output
+- [x] New fixtures are real output, or I say above which ones are not
+- [x] I added or updated tests, and `./runtests.sh` passes
+- [x] If the parser's behavior changes, its version is 0.1 higher than in the last release
+- [x] I left out generated files (`README.md`, `docs/`, `man/`, `completions/`, `llms-full.txt`)
+
+Assisted by Claude Code
